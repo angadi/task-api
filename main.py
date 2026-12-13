@@ -53,3 +53,30 @@ def create_task(body: TaskCreate):
     task = {"id": new_id, "title": body.title.strip(), "done": False}
     tasks.append(task)
     return task
+
+class TaskUpdate(BaseModel):
+    title: Optional[str] = None
+    done: Optional[bool] = None
+
+@app.put("/tasks/{task_id}", summary="Update a task's title and/or done")
+def update_task(task_id: int, body: TaskUpdate):
+    task = find_task(task_id)
+    if not task:
+        return not_found(task_id)
+    if body.title is None and body.done is None:
+        return JSONResponse(status_code=400, content={"error": "Provide title and/or done"})
+    if body.title is not None:
+        if not body.title.strip():
+            return JSONResponse(status_code=400, content={"error": "title cannot be empty"})
+        task["title"] = body.title.strip()
+    if body.done is not None:
+        task["done"] = body.done
+    return task
+
+@app.delete("/tasks/{task_id}", status_code=204, summary="Delete a task")
+def delete_task(task_id: int):
+    task = find_task(task_id)
+    if not task:
+        return not_found(task_id)
+    tasks.remove(task)
+    return Response(status_code=204)
