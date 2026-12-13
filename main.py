@@ -1,5 +1,8 @@
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
+from typing import Optional
+from pydantic import BaseModel
+from fastapi.exceptions import RequestValidationError
 
 app = FastAPI()
 
@@ -35,3 +38,18 @@ def list_tasks():
 def get_task(task_id: int):
     task = find_task(task_id)
     return task if task else not_found(task_id)
+class TaskCreate(BaseModel):
+    title: Optional[str] = None
+
+@app.exception_handler(RequestValidationError)
+async def bad_body(request, exc):
+    return JSONResponse(status_code=400, content={"error": "Invalid request body"})
+
+@app.post("/tasks", status_code=201, summary="Create a task")
+def create_task(body: TaskCreate):
+    if not body.title or not body.title.strip():
+        return JSONResponse(status_code=400, content={"error": "title is required and cannot be empty"})
+    new_id = max((t["id"] for t in tasks), default=0) + 1
+    task = {"id": new_id, "title": body.title.strip(), "done": False}
+    tasks.append(task)
+    return task
